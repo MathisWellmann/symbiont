@@ -32,7 +32,7 @@ use std::{
     },
 };
 
-use rig_core::tool::PortableTool;
+use rig_core::tool::Tool;
 use symbiont::{
     DocMode,
     DshSession,
@@ -70,7 +70,7 @@ struct ProbeArgs {
 /// A tool granting the agent black-box access to [`hidden_rule`].
 struct Probe;
 
-impl PortableTool for Probe {
+impl Tool for Probe {
     const NAME: &'static str = "probe";
 
     type Error = std::convert::Infallible;
@@ -97,7 +97,11 @@ impl PortableTool for Probe {
         })
     }
 
-    async fn call(&self, args: Self::Args) -> Result<Self::Output, Self::Error> {
+    async fn call(
+        &self,
+        _rig_context: &mut rig_core::tool::ToolContext,
+        args: Self::Args,
+    ) -> Result<Self::Output, Self::Error> {
         let out = hidden_rule(args.n);
         info!("Tool call: probe(n = {}) -> {out}", args.n);
         Ok(out)

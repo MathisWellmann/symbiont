@@ -130,7 +130,7 @@ pub enum RevisionToolError {
 
 impl RevisionToolError {
     /// Make the text of the error visible to the model. The default of
-    /// `PortableTool::map_error` hides it; see [`crate::tools`].
+    /// `Tool::map_error` hides it; see [`crate::tools`].
     pub(crate) fn model_visible(self) -> ToolExecutionError {
         let text = self.to_string();
         match self {

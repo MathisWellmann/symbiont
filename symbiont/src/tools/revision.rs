@@ -5,7 +5,7 @@
 use std::fmt::Write;
 
 use rig_core::tool::{
-    PortableTool,
+    Tool,
     ToolExecutionError,
 };
 use serde::Deserialize;
@@ -35,7 +35,7 @@ pub enum RevisionSourceError {
 
 /// Make the text of a query error visible to the model.
 ///
-/// The default of [`PortableTool::map_error`] hides the text of the source
+/// The default of [`Tool::map_error`] hides the text of the source
 /// and shows the model the string "the tool failed". The explicit constructor
 /// keeps the message, so the agent reads which revisions exist instead.
 fn model_visible(error: RevisionSourceError) -> ToolExecutionError {
@@ -87,7 +87,7 @@ pub struct RevisionSourceArgs {
     revision: Option<Revision>,
 }
 
-impl PortableTool for RevisionSourceTool {
+impl Tool for RevisionSourceTool {
     const NAME: &'static str = "revision_source";
     type Args = RevisionSourceArgs;
     type Output = String;
@@ -120,7 +120,11 @@ impl PortableTool for RevisionSourceTool {
         })
     }
 
-    async fn call(&self, args: Self::Args) -> Result<Self::Output, Self::Error> {
+    async fn call(
+        &self,
+        _rig_context: &mut rig_core::tool::ToolContext,
+        args: Self::Args,
+    ) -> Result<Self::Output, Self::Error> {
         let active = self.runtime.active_revision();
         let requested = args.revision.unwrap_or(active);
         let source = self.runtime.revision_code(requested).ok_or_else(|| {

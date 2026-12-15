@@ -113,14 +113,16 @@ pub(crate) fn is_transient_http_error(err: &Error) -> bool {
     matches!(status, 408 | 425 | 429 | 500..=599)
 }
 
-/// Return `true` when the request never got an answer from the endpoint.
+/// Return `true` when the transport failed without an answer from the
+/// endpoint and rig classifies a resend of the same request as possibly
+/// succeeding.
 fn is_connection_error(err: &Error) -> bool {
     use rig_agent::completion::PromptError;
     let http_err = match err {
         Error::RigPrompt(prompt) => match prompt.as_ref() {
             PromptError::Provider(rig_core::ProviderError::Http(e)) => e.as_ref(),
-            // A failure relayed over rig's effect bus keeps only its report:
-            // a transport failure without a status never got an answer.
+            // A failure relayed as a report keeps only that report: a
+            // transport failure without a status never got an answer.
             PromptError::Report(report) => {
                 return report.kind == rig_core::ErrorKind::Http && report.http_status.is_none();
             }
@@ -129,7 +131,7 @@ fn is_connection_error(err: &Error) -> bool {
         Error::RigHttp(e) => e.as_ref(),
         _ => return false,
     };
-    matches!(http_err, rig_core::http_client::Error::Instance(_))
+    http_err.is_transient()
 }
 
 #[cfg(test)]
@@ -282,9 +284,9 @@ mod tests {
 
     #[test]
     fn connection_errors_are_transient() {
-        let err = Error::from(rig_core::http_client::Error::Instance(Box::new(
+        let err = Error::from(rig_core::http_client::Error::transient(
             std::io::Error::from(std::io::ErrorKind::ConnectionReset),
-        )));
+        ));
         assert!(is_transient_http_error(&err));
         assert!(!is_context_size_error(&err));
     }

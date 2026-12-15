@@ -14,7 +14,7 @@ use common::{
     ScriptedAgent,
     Turn,
 };
-use rig_core::tool::PortableTool;
+use rig_core::tool::Tool;
 use symbiont::{
     BuildRecord,
     BuildRevisionArgs,
@@ -40,16 +40,27 @@ use symbiont::{
 type Verdicts = Arc<Mutex<Vec<String>>>;
 
 async fn build(rt: &'static Runtime, code: &str) -> Result<String, RevisionToolError> {
-    PortableTool::call(&BuildRevisionTool::new(rt), BuildRevisionArgs::new(code)).await
+    Tool::call(
+        &BuildRevisionTool::new(rt),
+        &mut rig_core::tool::ToolContext::new(),
+        BuildRevisionArgs::new(code),
+    )
+    .await
 }
 
 async fn edit(rt: &'static Runtime, args: EditRevisionArgs) -> Result<String, RevisionToolError> {
-    PortableTool::call(&EditRevisionTool::new(rt), args).await
+    Tool::call(
+        &EditRevisionTool::new(rt),
+        &mut rig_core::tool::ToolContext::new(),
+        args,
+    )
+    .await
 }
 
 async fn submit(revision: u64) -> Result<String, RevisionToolError> {
-    PortableTool::call(
+    Tool::call(
         &SubmitRevisionTool,
+        &mut rig_core::tool::ToolContext::new(),
         SubmitRevisionArgs::new(Revision::new(revision)),
     )
     .await
@@ -439,7 +450,7 @@ async fn revision_tools_drive_the_pipeline_from_inside_a_run() {
         .await
         .expect("the tool server answers")
         .into_iter()
-        .map(|def| def.name.into())
+        .map(|def| def.name.to_string())
         .collect();
     names.sort();
     assert_eq!(
@@ -491,16 +502,18 @@ where
     );
     for revision in [Some(7), Some(8), None] {
         record(
-            PortableTool::call(
+            Tool::call(
                 &evaluate,
+                &mut rig_core::tool::ToolContext::new(),
                 EvaluateRevisionArgs::new(revision.map(Revision::new)),
             )
             .await
             .expect("registered revisions evaluate"),
         );
     }
-    let err = PortableTool::call(
+    let err = Tool::call(
         &evaluate,
+        &mut rig_core::tool::ToolContext::new(),
         EvaluateRevisionArgs::new(Some(Revision::new(99))),
     )
     .await

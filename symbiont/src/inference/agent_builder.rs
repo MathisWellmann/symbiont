@@ -65,7 +65,7 @@ pub const DOC_TOOLS_MAX_TURNS: usize = 50;
 /// calling `.build()`:
 ///
 /// ```no_run
-/// use rig_core::tool::PortableTool;
+/// use rig_core::tool::Tool;
 /// use symbiont::{DocMode, ThinkingLevel};
 ///
 /// #[derive(Debug, thiserror::Error)]
@@ -74,7 +74,7 @@ pub const DOC_TOOLS_MAX_TURNS: usize = 50;
 ///
 /// struct RunTests;
 ///
-/// impl PortableTool for RunTests {
+/// impl Tool for RunTests {
 ///     const NAME: &'static str = "run_tests";
 ///
 ///     type Error = RunTestsError;
@@ -89,7 +89,11 @@ pub const DOC_TOOLS_MAX_TURNS: usize = 50;
 ///         serde_json::json!({ "type": "object", "properties": {} })
 ///     }
 ///
-///     async fn call(&self, (): Self::Args) -> Result<Self::Output, Self::Error> {
+///     async fn call(
+///         &self,
+///         _context: &mut rig_core::tool::ToolContext,
+///         (): Self::Args,
+///     ) -> Result<Self::Output, Self::Error> {
 ///         Ok("all tests passed".to_string())
 ///     }
 /// }

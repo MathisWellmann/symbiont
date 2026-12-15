@@ -109,14 +109,10 @@ impl<H> HttpClientExt for MeteredHttpClient<H>
 where
     H: HttpClientExt,
 {
-    fn send<T, U>(
+    fn send(
         &self,
-        req: Request<T>,
-    ) -> impl Future<Output = Result<Response<LazyBody<U>>>> + WasmCompatSend + 'static
-    where
-        T: Into<Bytes>,
-        U: From<Bytes> + WasmCompatSend + 'static,
-    {
+        req: Request<Bytes>,
+    ) -> impl Future<Output = Result<Response<LazyBody>>> + WasmCompatSend + 'static {
         // Read the ambient scope *here*, synchronously on the caller's task:
         // the future this returns is `'static` and may be polled anywhere,
         // where the task-local would no longer be visible.
@@ -134,7 +130,7 @@ where
             // The completion is streamed into the body, so the request still
             // occupies the endpoint after the headers arrive. Move the permit
             // into the body future rather than releasing it early.
-            let body: LazyBody<U> = Box::pin(async move {
+            let body: LazyBody = Box::pin(async move {
                 let body = body.await;
                 drop(permit);
                 body
@@ -146,23 +142,17 @@ where
     /// Multipart bodies (audio, transcription) are not part of the prompt
     /// path and are forwarded unmeasured: sizing them would require draining
     /// the form.
-    fn send_multipart<U>(
+    fn send_multipart(
         &self,
         req: Request<MultipartForm>,
-    ) -> impl Future<Output = Result<Response<LazyBody<U>>>> + WasmCompatSend + 'static
-    where
-        U: From<Bytes> + WasmCompatSend + 'static,
-    {
+    ) -> impl Future<Output = Result<Response<LazyBody>>> + WasmCompatSend + 'static {
         self.inner.send_multipart(req)
     }
 
-    fn send_streaming<T>(
+    fn send_streaming(
         &self,
-        req: Request<T>,
-    ) -> impl Future<Output = Result<StreamingResponse>> + WasmCompatSend
-    where
-        T: Into<Bytes> + WasmCompatSend,
-    {
+        req: Request<Bytes>,
+    ) -> impl Future<Output = Result<StreamingResponse>> + WasmCompatSend {
         let scope = GateScope::current();
         let send = self.inner.send_streaming(measured(req));
         async move {
@@ -207,17 +197,12 @@ where
     }
 }
 
-/// Record the serialized size of the body of `req` and return it with the body
-/// converted to [`Bytes`] — the conversion the HTTP backend performs anyway.
+/// Record the serialized size of the body of `req`.
 ///
 /// Bodyless requests (the provider's credential check, for instance) are not
 /// recorded: a zero-byte sample would drag the payload distribution down.
-fn measured<T>(req: Request<T>) -> Request<Bytes>
-where
-    T: Into<Bytes>,
-{
+fn measured(req: Request<Bytes>) -> Request<Bytes> {
     let (parts, body) = req.into_parts();
-    let body: Bytes = body.into();
     if !body.is_empty() {
         histogram!(REQUEST_BODY_BYTES).record(body.len() as f64);
     }
@@ -244,17 +229,13 @@ mod tests {
     struct MockClient;
 
     impl HttpClientExt for MockClient {
-        fn send<T, U>(
+        fn send(
             &self,
-            req: Request<T>,
-        ) -> impl Future<Output = Result<Response<LazyBody<U>>>> + WasmCompatSend + 'static
-        where
-            T: Into<Bytes>,
-            U: From<Bytes> + WasmCompatSend,
-        {
-            let body: Bytes = req.into_body().into();
+            req: Request<Bytes>,
+        ) -> impl Future<Output = Result<Response<LazyBody>>> + WasmCompatSend + 'static {
+            let body: Bytes = req.into_body();
             async move {
-                let echoed: LazyBody<U> = Box::pin(async move { Ok(U::from(body)) });
+                let echoed: LazyBody = Box::pin(async move { Ok(body) });
                 Ok(Response::builder()
                     .status(200)
                     .body(echoed)
@@ -266,13 +247,10 @@ mod tests {
             clippy::manual_async_fn,
             reason = "The signature must mirror the trait declaration"
         )]
-        fn send_multipart<U>(
+        fn send_multipart(
             &self,
             _req: Request<MultipartForm>,
-        ) -> impl Future<Output = Result<Response<LazyBody<U>>>> + WasmCompatSend + 'static
-        where
-            U: From<Bytes> + WasmCompatSend + 'static,
-        {
+        ) -> impl Future<Output = Result<Response<LazyBody>>> + WasmCompatSend + 'static {
             async { unimplemented!("not exercised by these tests") }
         }
 
@@ -280,13 +258,10 @@ mod tests {
             clippy::manual_async_fn,
             reason = "The signature must mirror the trait declaration"
         )]
-        fn send_streaming<T>(
+        fn send_streaming(
             &self,
-            _req: Request<T>,
-        ) -> impl Future<Output = Result<StreamingResponse>> + WasmCompatSend
-        where
-            T: Into<Bytes> + WasmCompatSend,
-        {
+            _req: Request<Bytes>,
+        ) -> impl Future<Output = Result<StreamingResponse>> + WasmCompatSend {
             async { unimplemented!("not exercised by these tests") }
         }
     }
@@ -327,10 +302,7 @@ mod tests {
             let req = Request::post("http://localhost:8000/v1/chat/completions")
                 .body(Bytes::from_static(body.as_bytes()))
                 .expect("Can build request");
-            let response = client
-                .send::<_, Bytes>(req)
-                .await
-                .expect("SpyClient answers");
+            let response = client.send(req).await.expect("SpyClient answers");
             assert_eq!(
                 response.into_body().await.expect("Can read body").len(),
                 body.len(),
@@ -365,7 +337,7 @@ mod tests {
 
         gate.scope(Priority::FIRST_ATTEMPT, async {
             let response = client
-                .send::<_, Bytes>(chat_request())
+                .send(chat_request())
                 .await
                 .expect("SpyClient answers");
             assert_eq!(
@@ -376,7 +348,7 @@ mod tests {
 
             // A second request must wait: the first still occupies the
             // endpoint even though its future has already resolved.
-            let mut second = Box::pin(client.send::<_, Bytes>(chat_request()));
+            let mut second = Box::pin(client.send(chat_request()));
             assert!(poll_once(second.as_mut()).is_pending());
             assert_eq!(gate.queued(), 1);
 
@@ -401,7 +373,7 @@ mod tests {
 
         gate.scope(Priority::FIRST_ATTEMPT, async {
             let response = client
-                .send::<_, Bytes>(chat_request())
+                .send(chat_request())
                 .await
                 .expect("SpyClient answers");
             assert_eq!(gate.in_flight(), 1);
@@ -420,11 +392,11 @@ mod tests {
         // No `gate.scope`, so the decorator is pure measurement and the two
         // responses can be held open simultaneously.
         let first = client
-            .send::<_, Bytes>(chat_request())
+            .send(chat_request())
             .await
             .expect("SpyClient answers");
         let second = client
-            .send::<_, Bytes>(chat_request())
+            .send(chat_request())
             .await
             .expect("SpyClient answers");
         assert_eq!(gate.in_flight(), 0, "an unscoped request takes no slot");
@@ -443,12 +415,9 @@ mod tests {
 
         let client = MeteredHttpClient::new(MockClient);
         let req = Request::get("http://localhost:8000/v1/key")
-            .body(NoBody)
+            .body(NoBody.into())
             .expect("Can build request");
-        client
-            .send::<_, Bytes>(req)
-            .await
-            .expect("SpyClient answers");
+        client.send(req).await.expect("SpyClient answers");
 
         assert!(
             recorded_sizes(&snapshotter).is_empty(),

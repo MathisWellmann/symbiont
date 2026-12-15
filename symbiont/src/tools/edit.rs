@@ -3,7 +3,7 @@
 //! has, through the pipeline.
 
 use rig_core::tool::{
-    PortableTool,
+    Tool,
     ToolExecutionError,
 };
 use serde::Deserialize;
@@ -106,7 +106,7 @@ impl EditRevisionArgs {
     }
 }
 
-impl PortableTool for EditRevisionTool {
+impl Tool for EditRevisionTool {
     const NAME: &'static str = "edit_revision";
     type Args = EditRevisionArgs;
     type Output = String;
@@ -146,7 +146,11 @@ impl PortableTool for EditRevisionTool {
         })
     }
 
-    async fn call(&self, args: Self::Args) -> Result<Self::Output, Self::Error> {
+    async fn call(
+        &self,
+        _rig_context: &mut rig_core::tool::ToolContext,
+        args: Self::Args,
+    ) -> Result<Self::Output, Self::Error> {
         let ctx = ToolContext::current().ok_or(RevisionToolError::OutsideEvolve)?;
         let base = self.base(&ctx, args.base)?;
         let runtime = self.runtime;
