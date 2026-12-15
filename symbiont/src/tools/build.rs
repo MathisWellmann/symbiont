@@ -3,7 +3,7 @@
 //! with the verdict as the answer.
 
 use rig_core::tool::{
-    PortableTool,
+    Tool,
     ToolExecutionError,
 };
 use serde::Deserialize;
@@ -71,7 +71,7 @@ impl BuildRevisionArgs {
     }
 }
 
-impl PortableTool for BuildRevisionTool {
+impl Tool for BuildRevisionTool {
     const NAME: &'static str = "build_revision";
     type Args = BuildRevisionArgs;
     type Output = String;
@@ -108,7 +108,11 @@ impl PortableTool for BuildRevisionTool {
         })
     }
 
-    async fn call(&self, args: Self::Args) -> Result<Self::Output, Self::Error> {
+    async fn call(
+        &self,
+        _rig_context: &mut rig_core::tool::ToolContext,
+        args: Self::Args,
+    ) -> Result<Self::Output, Self::Error> {
         // After the first registered revision, or once the stopping rule
         // ended the search, a complete candidate is refused before it costs a
         // parse, let alone a build.

@@ -5,7 +5,7 @@
 use std::fmt::Write;
 
 use rig_core::tool::{
-    PortableTool,
+    Tool,
     ToolExecutionError,
 };
 use serde::Deserialize;
@@ -195,7 +195,7 @@ impl EvaluateRevisionArgs {
     }
 }
 
-impl<F, Fut, E> PortableTool for EvaluateRevisionTool<F>
+impl<F, Fut, E> Tool for EvaluateRevisionTool<F>
 where
     F: Fn(Revision) -> Fut + Send + Sync,
     Fut: Future<Output = Result<E, String>> + Send,
@@ -245,7 +245,11 @@ where
         })
     }
 
-    async fn call(&self, args: Self::Args) -> Result<Self::Output, Self::Error> {
+    async fn call(
+        &self,
+        _rig_context: &mut rig_core::tool::ToolContext,
+        args: Self::Args,
+    ) -> Result<Self::Output, Self::Error> {
         let active = self.runtime.active_revision();
         let revision = args.revision.unwrap_or(active);
         if self.runtime.revision_code(revision).is_none() {

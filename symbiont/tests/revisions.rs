@@ -6,7 +6,7 @@ use common::{
     ScriptedAgent,
     Turn,
 };
-use rig_core::tool::PortableTool;
+use rig_core::tool::Tool;
 use symbiont::{
     Error,
     Profile,
@@ -121,25 +121,37 @@ async fn revisions_are_retained_and_activatable() {
     // arguments, any registered revision by number, and a model-visible
     // error for a number that is not registered.
     let tool = RevisionSourceTool::new(rt);
-    let shown = PortableTool::call(&tool, revision_source_args(None))
-        .await
-        .expect("the active revision is registered");
+    let shown = Tool::call(
+        &tool,
+        &mut rig_core::tool::ToolContext::new(),
+        revision_source_args(None),
+    )
+    .await
+    .expect("the active revision is registered");
     assert_eq!(
         shown,
         "Revision 0 (active; initial build from the default bodies). Registered revisions: 0..=2.\n\n\
          pub fn rev_step(counter: &mut usize) {\n    *counter += 1;\n}\n"
     );
-    let shown = PortableTool::call(&tool, revision_source_args(Some(2)))
-        .await
-        .expect("revision 2 is registered");
+    let shown = Tool::call(
+        &tool,
+        &mut rig_core::tool::ToolContext::new(),
+        revision_source_args(Some(2)),
+    )
+    .await
+    .expect("revision 2 is registered");
     assert_eq!(
         shown,
         "Revision 2. Registered revisions: 0..=2.\n\n\
          pub fn rev_step(counter: &mut usize) { *counter += 7; }\n"
     );
-    let err = PortableTool::call(&tool, revision_source_args(Some(99)))
-        .await
-        .expect_err("revision 99 is not registered");
+    let err = Tool::call(
+        &tool,
+        &mut rig_core::tool::ToolContext::new(),
+        revision_source_args(Some(99)),
+    )
+    .await
+    .expect_err("revision 99 is not registered");
     assert_eq!(
         err,
         RevisionSourceError::UnknownRevision {

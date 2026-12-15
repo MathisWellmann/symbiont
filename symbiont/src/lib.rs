@@ -311,28 +311,18 @@ impl std::ops::Deref for Agent {
 
 /// Type alias for the pre-configured agent builder.
 ///
-/// The builder is always in rig's `WithBuilderTools` state: a
-/// [`DocMode`](crate::DocMode) with tools registers `api_index` and
-/// `api_doc` on it, and the other modes carry an empty tool set. Register
-/// your own tools on it with rig's builder API before calling `.build()`,
-/// e.g. `.tool(MyTool).default_max_turns(10).build()`, then wrap the result
+/// A [`DocMode`](crate::DocMode) with tools registers `api_index` and
+/// `api_doc` on the builder [`agent_builder`] returns, and the other modes
+/// carry an empty tool set. Register your own tools on it with rig's
+/// builder API before calling `.build()`, e.g.
+/// `.tool(MyTool).default_max_turns(10).build()`, then wrap the result
 /// with [`Agent::new`](crate::Agent::new), passing the same `base_url`.
 ///
-/// The state cannot depend on the [`DocMode`](crate::DocMode):
-/// [`agent_builder`] has one return type, and registering a tool is a
-/// one-way typestate step in rig. The state is therefore fixed for every
-/// mode. An empty tool set builds the same rig agent that rig's
-/// `NoToolConfig` state builds, so only the builder API differs:
-///
-/// - Before 0.29 this alias was `rig_agent::AgentBuilder<NoToolConfig>`. Code
-///   that names that state for the value [`agent_builder`] returns has to
-///   name this alias instead.
-/// - `.tool_server_handle(..)` lives on `NoToolConfig` and is out of reach
-///   here. A host that shares one `ToolServer` between agents builds its own
-///   `rig_agent::AgentBuilder`, with [`system_prompt`] as the preamble and,
-///   for a tool [`DocMode`](crate::DocMode), [`ApiIndexTool`] and
-///   [`ApiDocTool`] over a [`DocIndex`] on its own tool server.
-pub type AgentBuilder = rig_agent::AgentBuilder<rig_agent::agent::WithBuilderTools>;
+/// The alias outlives rig's builder typestate: through rig 0.44 the builder
+/// was generic over a tool-server state and this alias named its
+/// `WithBuilderTools` state; rig 0.45 made `AgentBuilder` non-generic and
+/// moved every builder method, `.tool_server_handle(..)` included, onto it.
+pub type AgentBuilder = rig_agent::AgentBuilder;
 
 pub(crate) const EXPECT_WRITE: &str = "Can always write to a String";
 

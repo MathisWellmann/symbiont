@@ -3,7 +3,7 @@
 //! built.
 
 use rig_core::tool::{
-    PortableTool,
+    Tool,
     ToolExecutionError,
 };
 use serde::Deserialize;
@@ -56,7 +56,7 @@ impl SubmitRevisionArgs {
     }
 }
 
-impl PortableTool for SubmitRevisionTool {
+impl Tool for SubmitRevisionTool {
     const NAME: &'static str = "submit_revision";
     type Args = SubmitRevisionArgs;
     type Output = String;
@@ -92,7 +92,11 @@ impl PortableTool for SubmitRevisionTool {
         })
     }
 
-    async fn call(&self, args: Self::Args) -> Result<Self::Output, Self::Error> {
+    async fn call(
+        &self,
+        _rig_context: &mut rig_core::tool::ToolContext,
+        args: Self::Args,
+    ) -> Result<Self::Output, Self::Error> {
         let ctx = ToolContext::current().ok_or(RevisionToolError::OutsideEvolve)?;
         ctx.submit(args.revision)?;
         match &args.rationale {
@@ -112,8 +116,9 @@ mod tests {
 
     #[tokio::test]
     async fn outside_an_evolution_the_tool_refuses() {
-        let err = PortableTool::call(
+        let err = Tool::call(
             &SubmitRevisionTool,
+            &mut rig_core::tool::ToolContext::new(),
             SubmitRevisionArgs::new(Revision::new(1)),
         )
         .await
@@ -127,8 +132,9 @@ mod tests {
         ctx.push_built(Revision::new(4));
         let answer = ctx
             .scope(async {
-                let err = PortableTool::call(
+                let err = Tool::call(
                     &SubmitRevisionTool,
+                    &mut rig_core::tool::ToolContext::new(),
                     SubmitRevisionArgs::new(Revision::new(2)),
                 )
                 .await
@@ -137,8 +143,9 @@ mod tests {
                     matches!(err, RevisionToolError::NotBuiltHere { .. }),
                     "{err}"
                 );
-                PortableTool::call(
+                Tool::call(
                     &SubmitRevisionTool,
+                    &mut rig_core::tool::ToolContext::new(),
                     SubmitRevisionArgs::new(Revision::new(4)),
                 )
                 .await

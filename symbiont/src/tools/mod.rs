@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 //! The built-in tools the evolution agent can call.
 //!
-//! Every tool is a [`rig_core::tool::PortableTool`].
+//! Every tool is a [`rig_core::tool::Tool`].
 //!
 //! | Tool | Type | Registered by |
 //! |---|---|---|
@@ -26,7 +26,7 @@
 //! so the tools work inside [`crate::Runtime::evolve`] and refuse elsewhere.
 //!
 //! Tool errors go through an explicit [`rig_core::tool::ToolExecutionError`]
-//! constructor rather than the default of `PortableTool::map_error`: the
+//! constructor rather than the default of `Tool::map_error`: the
 //! default redacts the message, and the model then reads "the tool failed"
 //! without learning what to call next.
 

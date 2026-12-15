@@ -280,8 +280,8 @@ pub(crate) const WALL_DEADLINE_REASON: &str = "wall deadline reached";
 
 /// The tools that write code: a call to one of them resets the code deadline.
 const CODE_TOOLS: [&str; 2] = [
-    <crate::BuildRevisionTool as rig_core::tool::PortableTool>::NAME,
-    <crate::EditRevisionTool as rig_core::tool::PortableTool>::NAME,
+    <crate::BuildRevisionTool as rig_core::tool::Tool>::NAME,
+    <crate::EditRevisionTool as rig_core::tool::Tool>::NAME,
 ];
 
 impl Recorder {
@@ -340,7 +340,9 @@ impl AgentHook for Recorder {
                 .history
                 .get(self.input_len..)
                 .unwrap_or_default()
-                .to_vec();
+                .iter()
+                .map(|message| message.as_ref().clone())
+                .collect();
             messages.push(event.prompt.clone());
             partial.new_messages = messages;
         }
@@ -363,11 +365,11 @@ impl AgentHook for Recorder {
             partial.usage += event.usage;
             let index = partial.completion_calls.len();
             // The wire body is dropped like `drop_raw` does on success.
-            partial.completion_calls.push(
-                CompletionCall::new(index, event.usage, serde_json::Value::Null)
-                    .with_identity(event.identity.clone())
-                    .with_finish_reason(event.finish_reason.cloned()),
-            );
+            partial.completion_calls.push(CompletionCall {
+                identity: event.identity.clone(),
+                finish_reason: event.finish_reason.cloned(),
+                ..CompletionCall::new(index, event.usage, serde_json::Value::Null)
+            });
             partial.timings.calls.push(CallTiming { sent, answered });
         }
         ModelTurnAction::Continue
@@ -526,8 +528,7 @@ mod tests {
         assert_eq!(stripped.call_index, call.call_index);
         assert_eq!(stripped.usage, call.usage);
         assert_eq!(stripped.finish_reason, call.finish_reason);
-        assert_eq!(stripped.response_id, call.response_id);
-        assert_eq!(stripped.provider_request_id, call.provider_request_id);
+        assert_eq!(stripped.identity, call.identity);
     }
 
     /// The production `run` against rig's mock model: the recorder rides on
@@ -734,7 +735,7 @@ mod tests {
         /// the name.
         struct FakeEdit;
 
-        impl rig_core::tool::PortableTool for FakeEdit {
+        impl rig_core::tool::Tool for FakeEdit {
             const NAME: &'static str = "edit_revision";
             type Args = serde_json::Value;
             type Output = String;
@@ -748,7 +749,11 @@ mod tests {
                 json!({ "type": "object" })
             }
 
-            async fn call(&self, _: Self::Args) -> Result<Self::Output, Self::Error> {
+            async fn call(
+                &self,
+                _: &mut rig_core::tool::ToolContext,
+                _: Self::Args,
+            ) -> Result<Self::Output, Self::Error> {
                 Ok("edited".to_string())
             }
         }
@@ -929,7 +934,7 @@ mod tests {
         /// A tool that takes longer than the wall deadline of the test.
         struct SlowTool;
 
-        impl rig_core::tool::PortableTool for SlowTool {
+        impl rig_core::tool::Tool for SlowTool {
             const NAME: &'static str = "slow";
             type Args = serde_json::Value;
             type Output = String;
@@ -943,7 +948,11 @@ mod tests {
                 json!({ "type": "object" })
             }
 
-            async fn call(&self, _: Self::Args) -> Result<Self::Output, Self::Error> {
+            async fn call(
+                &self,
+                _: &mut rig_core::tool::ToolContext,
+                _: Self::Args,
+            ) -> Result<Self::Output, Self::Error> {
                 tokio::time::sleep(Duration::from_millis(100)).await;
                 Ok("done".to_string())
             }

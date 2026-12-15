@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use rig_core::tool::{
-    PortableTool,
+    Tool,
     ToolExecutionError,
 };
 use serde::Deserialize;
@@ -17,7 +17,7 @@ use crate::doc_index::{
 
 /// Make the text of a query error visible to the model.
 ///
-/// The default of [`PortableTool::map_error`] is
+/// The default of [`Tool::map_error`] is
 /// [`ToolExecutionError::from_error`], which hides the text of the source and
 /// shows the model the string "the tool failed". That string does not tell
 /// the agent what to do next. The explicit constructors keep the message,
@@ -58,7 +58,7 @@ pub struct ApiIndexArgs {
     module: Option<String>,
 }
 
-impl PortableTool for ApiIndexTool {
+impl Tool for ApiIndexTool {
     const NAME: &'static str = "api_index";
     type Args = ApiIndexArgs;
     type Output = String;
@@ -88,7 +88,11 @@ impl PortableTool for ApiIndexTool {
         })
     }
 
-    async fn call(&self, args: Self::Args) -> Result<Self::Output, Self::Error> {
+    async fn call(
+        &self,
+        _rig_context: &mut rig_core::tool::ToolContext,
+        args: Self::Args,
+    ) -> Result<Self::Output, Self::Error> {
         let listing = self.index.render_index(args.module.as_deref())?;
         if listing.is_empty() {
             return Ok("The module exposes no public items.".to_string());
@@ -122,7 +126,7 @@ pub struct ApiDocArgs {
     path: String,
 }
 
-impl PortableTool for ApiDocTool {
+impl Tool for ApiDocTool {
     const NAME: &'static str = "api_doc";
     type Args = ApiDocArgs;
     type Output = String;
@@ -152,7 +156,11 @@ impl PortableTool for ApiDocTool {
         })
     }
 
-    async fn call(&self, args: Self::Args) -> Result<Self::Output, Self::Error> {
+    async fn call(
+        &self,
+        _rig_context: &mut rig_core::tool::ToolContext,
+        args: Self::Args,
+    ) -> Result<Self::Output, Self::Error> {
         self.index.render_doc(&args.path)
     }
 }
@@ -168,13 +176,18 @@ mod tests {
     async fn api_index_lists_prelude_and_modules() {
         let tool = ApiIndexTool::new(Arc::new(crate::doc_index::tests::fixture_index()));
 
-        let listing = PortableTool::call(&tool, ApiIndexArgs { module: None })
-            .await
-            .expect("prelude exists");
+        let listing = Tool::call(
+            &tool,
+            &mut rig_core::tool::ToolContext::new(),
+            ApiIndexArgs { module: None },
+        )
+        .await
+        .expect("prelude exists");
         assert!(listing.contains("fn submit_order"));
 
-        let listing = PortableTool::call(
+        let listing = Tool::call(
             &tool,
+            &mut rig_core::tool::ToolContext::new(),
             ApiIndexArgs {
                 module: Some("prelude::indicators".to_string()),
             },
@@ -183,8 +196,9 @@ mod tests {
         .expect("module exists");
         assert_eq!(listing, "fn zscore\n");
 
-        let err = PortableTool::call(
+        let err = Tool::call(
             &tool,
+            &mut rig_core::tool::ToolContext::new(),
             ApiIndexArgs {
                 module: Some("nope".to_string()),
             },
@@ -198,8 +212,9 @@ mod tests {
     async fn api_doc_renders_definitions_and_reports_unknown_paths() {
         let tool = ApiDocTool::new(Arc::new(crate::doc_index::tests::fixture_index()));
 
-        let doc = PortableTool::call(
+        let doc = Tool::call(
             &tool,
+            &mut rig_core::tool::ToolContext::new(),
             ApiDocArgs {
                 path: "decimal".to_string(),
             },
@@ -208,8 +223,9 @@ mod tests {
         .expect("re-export resolves");
         assert!(doc.contains("macro_rules! decimal"));
 
-        let err = PortableTool::call(
+        let err = Tool::call(
             &tool,
+            &mut rig_core::tool::ToolContext::new(),
             ApiDocArgs {
                 path: "nope".to_string(),
             },

@@ -209,12 +209,16 @@ ref_option_ref = "warn"
 [workspace.dependencies]
 # rig 0.x breaks its API on every minor release, so bump all three together and deliberately.
 getset = "0.1.6"
-rig-agent = "0.44"
-rig-core = "0.44"
-rig-reqwest = "0.44"
+rig-agent = "0.47"
+rig-core = "0.47"
+rig-reqwest = "0.47"
 romu = "0.8"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+# rig up to 0.45 forced these serde_json features onto the whole workspace
+# through feature unification; 0.46 let each crate choose. Declaring them
+# keeps the JSON key order and float round-tripping prompt building has
+# always had.
+serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
 thiserror = "2"
 tokio = { version = "1.0", features = ["full"] }
 tracing = "0.1"

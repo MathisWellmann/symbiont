@@ -83,9 +83,9 @@ async fn transient_http_error_is_retried_with_unmodified_prompt() {
 
 fn connection_reset() -> PromptError {
     PromptError::Provider(rig_core::ProviderError::from(
-        rig_core::http_client::Error::Instance(Box::new(std::io::Error::other(
+        rig_core::http_client::Error::transient(std::io::Error::other(
             "simulated connection reset",
-        ))),
+        )),
     ))
 }
 
