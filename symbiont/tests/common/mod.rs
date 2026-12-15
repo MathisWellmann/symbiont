@@ -153,7 +153,7 @@ impl ScriptedAgent {
             Turn::Fail(err) => return Err(err.into()),
             Turn::FailAfter(error, partial) => {
                 return Err(RunError {
-                    error,
+                    error: Box::new(error),
                     partial: Some(Box::new(partial)),
                 });
             }

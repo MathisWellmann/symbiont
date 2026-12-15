@@ -5,11 +5,6 @@
 //! that does not apply is reported and the base stays as it was.
 //!
 //! One test per binary: [`symbiont::Runtime`] is a process-wide singleton.
-#![expect(
-    unused_crate_dependencies,
-    reason = "Integration tests don't use them all"
-)]
-
 mod common;
 
 use common::{

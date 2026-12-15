@@ -3,11 +3,6 @@
 //! a failed inference run.
 //!
 //! One test per binary: [`symbiont::Runtime`] is a process-wide singleton.
-#![expect(
-    unused_crate_dependencies,
-    reason = "Integration tests don't use them all"
-)]
-
 mod common;
 
 use common::{

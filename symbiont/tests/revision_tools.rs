@@ -3,11 +3,6 @@
 //!
 //! One test per binary: [`symbiont::Runtime`] is a process-wide singleton,
 //! so every scenario runs in sequence in the one test below.
-#![expect(
-    unused_crate_dependencies,
-    reason = "Integration tests don't use them all"
-)]
-
 mod common;
 
 use std::sync::{

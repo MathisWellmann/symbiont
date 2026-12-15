@@ -128,19 +128,22 @@ impl PartialRun {
 /// A failed run: why, and what it produced first.
 #[derive(Debug)]
 pub struct RunError {
-    /// The error that ended the run.
-    pub error: PromptError,
+    /// The error that ended the run. Boxed: rig's `PromptError` variants are
+    /// large, and an error type the size of the largest one would make every
+    /// `Result<_, RunError>` on the success path pay for a failure that
+    /// usually does not happen.
+    pub error: Box<PromptError>,
     /// What the run produced before the error, when the implementation can
     /// tell. `None` from an implementation that does not track it; the
     /// runtime then falls back to the transcript some rig errors carry.
-    /// Boxed to keep the error the size of `PromptError` alone.
+    /// Boxed so the partial output does not inflate the error either.
     pub partial: Option<Box<PartialRun>>,
 }
 
 impl From<PromptError> for RunError {
     fn from(error: PromptError) -> Self {
         Self {
-            error,
+            error: Box::new(error),
             partial: None,
         }
     }
@@ -154,7 +157,7 @@ impl std::fmt::Display for RunError {
 
 impl std::error::Error for RunError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        Some(&self.error)
+        Some(&*self.error)
     }
 }
 
@@ -431,7 +434,7 @@ async fn send(
                 .unwrap_or_default(),
         }),
         Err(error) => Err(RunError {
-            error,
+            error: Box::new(error),
             partial: recorded
                 .lock()
                 .ok()
@@ -589,7 +592,7 @@ mod tests {
                 .await
                 .expect_err("the second request fails");
             assert!(
-                matches!(error, PromptError::Provider(_) | PromptError::Report(_)),
+                matches!(&*error, PromptError::Provider(_) | PromptError::Report(_)),
                 "{error:?}"
             );
             let partial = *partial.expect("the run answered once");
@@ -713,14 +716,14 @@ mod tests {
                 .await
                 .expect_err("a tool call under tool_choice none is refused");
             assert!(
-                matches!(error, PromptError::UnknownToolCall { ref tool_name, .. } if tool_name == "add"),
+                matches!(&*error, PromptError::UnknownToolCall { tool_name, .. } if tool_name == "add"),
                 "{error:?}"
             );
             let requests = recorded.requests();
             assert_eq!(requests.len(), 1);
             assert_eq!(requests[0].tool_choice, Some(ToolChoice::None));
             assert!(partial.is_none(), "{partial:?}");
-            let PromptError::UnknownToolCall { chat_history, .. } = error else {
+            let PromptError::UnknownToolCall { chat_history, .. } = &*error else {
                 unreachable!()
             };
             assert_eq!(chat_history[0], Message::user("answer now"));
@@ -781,9 +784,9 @@ mod tests {
                 .expect_err("the deadline stops the run");
             assert_eq!(model.requests().len(), 2);
             let PromptError::Cancelled {
-                ref reason,
-                ref chat_history,
-            } = error
+                reason,
+                chat_history,
+            } = &*error
             else {
                 panic!("{error:?}");
             };
@@ -794,7 +797,7 @@ mod tests {
                 2
             );
 
-            let error = crate::Error::from(error);
+            let error = crate::Error::from(*error);
             assert!(error.exhausted_tool_turns());
             let mut prompt = String::new();
             error.nudge(&mut prompt).expect("the deadline has a nudge");
@@ -861,9 +864,9 @@ mod tests {
             assert!(model.requests().is_empty(), "no request goes out");
             assert!(partial.is_none(), "{partial:?}");
             let PromptError::Cancelled {
-                ref reason,
-                ref chat_history,
-            } = error
+                reason,
+                chat_history,
+            } = &*error
             else {
                 panic!("{error:?}");
             };
@@ -871,7 +874,7 @@ mod tests {
             assert_eq!(crate::error::code_deadline_turns(reason), None);
             assert_eq!(chat_history.first(), Some(&Message::user("add")));
 
-            let error = crate::Error::from(error);
+            let error = crate::Error::from(*error);
             assert!(error.exhausted_tool_turns());
             let mut prompt = String::new();
             error.nudge(&mut prompt).expect("the deadline has a nudge");
@@ -913,7 +916,7 @@ mod tests {
                 .await
                 .expect_err("past the deadline");
             assert!(
-                matches!(error, PromptError::Cancelled { ref reason, .. }
+                matches!(&*error, PromptError::Cancelled { reason, .. }
                     if crate::error::wall_deadline_reached(reason)),
                 "{error:?}"
             );

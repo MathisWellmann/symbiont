@@ -1,11 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 //! End-to-end behaviour of the replay world: recording, prefix-only views,
 //! reveal rules, context gating, the objective, and policy selection.
-#![expect(
-    unused_crate_dependencies,
-    reason = "Integration tests don't use them all"
-)]
-
 use symbiont_dream_rsi::{
     Action,
     DiscoveryTree,

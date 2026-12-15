@@ -1,8 +1,3 @@
-#![expect(
-    unused_crate_dependencies,
-    reason = "Integration tests don't use them all"
-)]
-
 //! Only exported entry points are wrapped in `catch_unwind`, so a panic in a
 //! generated *helper* has to unwind up to the exported function before it is
 //! caught. Verify that it is still reported through the host protocol, that
