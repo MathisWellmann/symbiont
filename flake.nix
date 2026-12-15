@@ -5,14 +5,23 @@
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     rust-overlay.url = "github:oxalica/rust-overlay";
     flake-utils.url = "github:numtide/flake-utils";
-    llm-agents.url = "github:numtide/llm-agents.nix";
+    # Provides `dsh` (DeepSeek Harness), the agent harness the CI PR reviewers
+    # run headless (.github/workflows/review.yml + .github/scripts/dsh-review.sh).
+    # Pinned to the rev nexus uses (dsh 0.2.2): the cordis review config in
+    # dsh-review.sh targets that series' plugin ids and Qwen4 chat-template
+    # kwargs, so the harness version must match the config.
+    llm-agents.url = "github:numtide/llm-agents.nix/a59764a6424689d67c1bd9070fd48afa44a47ee0";
   };
   nixConfig = {
     extra-substituters = [
       "https://cache.nixos-cuda.org"
+      # llm-agents (the `dsh` harness the CI reviewers run) is published here,
+      # so CI fetches it instead of building it from source on the runner.
+      "https://cache.numtide.com"
     ];
     extra-trusted-public-keys = [
       "cache.nixos-cuda.org:74DUi4Ye579gUqzH4ziL9IyiJBlDpMRn9MBN8oNan9M="
+      "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="
     ];
   };
 
@@ -112,10 +121,11 @@
         buildInputs = [pkgs.zola];
       };
       # Minimal shell for the AI PR review workflow
-      # (.github/workflows/review.yml).
+      # (.github/workflows/review.yml): the `dsh` harness the reviewers run
+      # headless, plus the helpers its scripts call (jq, curl).
       review = pkgs.mkShell {
         buildInputs = with pkgs; [
-          llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.pi
+          llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.dsh
           jq
           curl
         ];
