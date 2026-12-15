@@ -16,7 +16,7 @@ romu.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 
-colorgrad = { version = "0.8", features = ["preset"] }
+colorgrad = { version = "0.9", features = ["preset"] }
 derive_more = { version = "2", features = ["full"] }
 # `fontconfig-dlopen` aligns font-kit (pulled in through plotters' `ttf`)
 # with the yeslogic-fontconfig-sys dlopen feature that egui 0.38's system
