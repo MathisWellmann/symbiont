@@ -1,8 +1,4 @@
-#![expect(
-    unused_crate_dependencies,
-    missing_docs,
-    reason = "Integration tests don't use them all"
-)]
+#![expect(missing_docs, reason = "Integration tests don't use them all")]
 
 use rig_core::{
     completion::Usage,

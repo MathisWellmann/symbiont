@@ -3,8 +3,6 @@
 //! (atomic pointer load + indirect call), and calls through a hoisted
 //! [`symbiont::RevisionFn`] handle.
 
-#![expect(unused_crate_dependencies, reason = "benches don't need everything.")]
-
 use std::hint::black_box;
 
 use criterion::{

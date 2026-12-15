@@ -598,7 +598,7 @@ impl Runtime {
         let run = match run {
             Ok(run) => run,
             Err(RunError { error, partial }) => {
-                let err = Error::from(error);
+                let err = Error::from(*error);
                 counter!(LLM_RUNS, "outcome" => "error").increment(1);
                 counter!(
                     INFERENCE_ERRORS,

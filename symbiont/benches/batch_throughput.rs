@@ -69,11 +69,6 @@
 //!   OpenAI-compatible `usage.prompt_tokens_details.cached_tokens` field that
 //!   [`crate::observability::LLM_TOKENS`]`{kind="cached_input"}` is derived
 //!   from — that field stays zero there even on a guaranteed cache hit.
-#![expect(
-    unused_crate_dependencies,
-    reason = "benches don't need every dev-dependency"
-)]
-
 use std::{
     env::var,
     net::{
@@ -245,12 +240,10 @@ impl LevelResult {
     /// `cached_input_tokens` is zero on backends that do not fill in
     /// `prompt_tokens_details` — vLLM among them.
     fn cache_hit_rate(&self) -> Option<f64> {
-        self.server_cache_rate.or_else(|| {
-            if self.input_tokens == 0 {
-                None
-            } else {
-                Some(self.cached_tokens as f64 / self.input_tokens as f64)
-            }
+        self.server_cache_rate.or(if self.input_tokens == 0 {
+            None
+        } else {
+            Some(self.cached_tokens as f64 / self.input_tokens as f64)
         })
     }
 }

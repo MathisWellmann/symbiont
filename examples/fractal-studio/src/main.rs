@@ -267,7 +267,7 @@ fn render_frame(t: f64, rgb: &mut [u8], width: usize, height: usize) {
         .for_each(|(py, row)| {
             // `y` points up: top row maps to +1, bottom row to -1.
             let y = 1.0 - 2.0 * (py as f64 / (height - 1) as f64);
-            for (px, pixel) in row.chunks_exact_mut(3).enumerate() {
+            for (px, pixel) in row.as_chunks_mut::<3>().0.iter_mut().enumerate() {
                 let x = (2.0 * (px as f64 / (width - 1) as f64) - 1.0) * aspect;
                 // Bare-metal call into the hot-loaded native dylib.
                 let c = shade(x, y, t);

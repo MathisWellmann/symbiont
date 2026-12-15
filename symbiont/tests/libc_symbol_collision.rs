@@ -1,8 +1,3 @@
-#![expect(
-    unused_crate_dependencies,
-    reason = "Integration tests don't use them all"
-)]
-
 //! Generated helper functions must never be exported from the dylib.
 //!
 //! An exported (`#[unsafe(no_mangle)]`) symbol in an ELF dylib has default
