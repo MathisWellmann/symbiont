@@ -47,6 +47,16 @@ use tracing::{
 const ARRAY_LEN: usize = 10_000;
 /// Number of runs per distribution (odd for clean median).
 const BENCH_RUNS: usize = 21;
+/// Per-round wall-clock budget for one evolution round.
+///
+/// A lane that passes the budget stops at its next request, so a runaway
+/// round — a model that keeps thinking, or keeps calling tools — fails fast
+/// and the loop moves on, instead of one round eating the whole smoke test.
+/// 300s leaves headroom over the 50-240s a legitimate round's generation
+/// takes (a self-healing retry doubles it, but its first request starts
+/// inside the budget and is allowed to finish). A request already in flight
+/// is not interrupted: the deadline is checked between turns.
+const ROUND_WALL_BUDGET: Duration = Duration::from_secs(300);
 
 // Default: bubble sort — intentionally O(n²).
 // The LLM must evolve this into something competitive.
@@ -320,7 +330,9 @@ async fn main() -> symbiont::Result<()> {
             )
         };
 
-        if let Err(e) = runtime.evolve(&agent, &prompt).await {
+        // Every round counts its budget from its own start.
+        let round_agent = agent.clone().with_wall_deadline(ROUND_WALL_BUDGET);
+        if let Err(e) = runtime.evolve(&round_agent, &prompt).await {
             warn!(
                 "Evolution failed this round: {e}. Keeping previous code; skipping to next round."
             );
