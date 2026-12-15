@@ -24,9 +24,12 @@
 //! the evolution pipeline. Set `STRICT=1` to instead require a correct
 //! implementation, e.g. when measuring a capable model.
 
-use std::time::{
-    Duration,
-    Instant,
+use std::{
+    fmt::Write,
+    time::{
+        Duration,
+        Instant,
+    },
 };
 
 use romu::Rng;
@@ -187,18 +190,20 @@ fn format_report(results: &[BenchResult]) -> String {
     let mut total = Duration::ZERO;
     for r in results {
         total += r.median;
-        report.push_str(&format!(
-            "| {:<14} | {:>13} | {:<7} |\n",
+        let _ = writeln!(
+            report,
+            "| {:<14} | {:>13} | {:<7} |",
             r.name,
             format_duration(r.median),
             if r.correct { "yes" } else { "NO" },
-        ));
+        );
     }
-    report.push_str(&format!(
-        "| {:<14} | {:>13} |         |\n",
+    let _ = writeln!(
+        report,
+        "| {:<14} | {:>13} |         |",
         "TOTAL",
         format_duration(total),
-    ));
+    );
 
     if results.iter().any(|r| !r.correct) {
         report.push_str(
@@ -210,7 +215,7 @@ fn format_report(results: &[BenchResult]) -> String {
         .iter()
         .filter_map(|r| r.panic.as_ref().map(|p| (r.name, p)))
     {
-        report.push_str(&format!("\nPANIC on '{}': {}\n", r.0, r.1));
+        let _ = write!(report, "\nPANIC on '{}': {}\n", r.0, r.1);
     }
 
     report
@@ -225,6 +230,19 @@ fn collect_panics(results: &[BenchResult]) -> Vec<(&str, &str)> {
         results
             .iter()
             .filter_map(|r| r.panic.as_deref().map(|msg| (r.name, msg))),
+    )
+}
+
+/// The panic-focused prompt: no benchmarks, just the crash info.
+fn panic_prompt(core_prompt: &str, panics: &[(&str, &str)]) -> String {
+    let mut panic_report = String::new();
+    for (dist, msg) in panics {
+        let _ = writeln!(panic_report, "- Distribution '{dist}': {msg}");
+    }
+    format!(
+        "{core_prompt}\
+         Runtime panics:\n{panic_report}\
+         Fix the panic. The function must not crash for any input. Code only.",
     )
 }
 
@@ -290,16 +308,7 @@ async fn main() -> symbiont::Result<()> {
 
         let panics = collect_panics(&results);
         let prompt = if !panics.is_empty() {
-            // Panic-focused prompt: no benchmarks, just the crash info.
-            let mut panic_report = String::new();
-            for (dist, msg) in &panics {
-                panic_report.push_str(&format!("- Distribution '{dist}': {msg}\n"));
-            }
-            format!(
-                "{core_prompt}\
-                 Runtime panics:\n{panic_report}\n\
-                 Fix the panic. The function must not crash for any input. Code only.",
-            )
+            panic_prompt(&core_prompt, &panics)
         } else {
             // Normal optimization prompt with benchmark results.
             format!(

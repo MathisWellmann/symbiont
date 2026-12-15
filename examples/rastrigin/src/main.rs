@@ -19,7 +19,10 @@
 //! meaning the LLM found the exact symbolic formula, not just a numerical
 //! approximation.
 
-use std::f64::consts::PI;
+use std::{
+    f64::consts::PI,
+    fmt::Write,
+};
 
 use romu::Rng;
 use symbiont::{
@@ -111,13 +114,14 @@ fn evaluate(samples: &[Sample]) -> (f64, String) {
         });
         report.push_str("Worst mismatches (x, y, expected, got):\n");
         for &(_, x, y, expected, got) in errors.iter().take(10) {
-            report.push_str(&format!(
-                "  f({x:>6.2}, {y:>6.2}) = {expected:>12.6}  got {got:>12.6}  (err {:.2e})\n",
+            let _ = writeln!(
+                report,
+                "  f({x:>6.2}, {y:>6.2}) = {expected:>12.6}  got {got:>12.6}  (err {:.2e})",
                 (got - expected).abs(),
-            ));
+            );
         }
         if errors.len() > 10 {
-            report.push_str(&format!("  ... and {} more\n", errors.len() - 10));
+            let _ = writeln!(report, "  ... and {} more", errors.len() - 10);
         }
     }
 
@@ -145,10 +149,7 @@ fn sample_table(samples: &[Sample]) -> String {
     let mut table = String::from("| x | y | f(x,y) |\n|---|---|---|\n");
     for i in indices {
         let s = &samples[i];
-        table.push_str(&format!(
-            "| {:.4} | {:.4} | {:.4} |\n",
-            s.x, s.y, s.expected
-        ));
+        let _ = writeln!(table, "| {:.4} | {:.4} | {:.4} |", s.x, s.y, s.expected);
     }
     table
 }

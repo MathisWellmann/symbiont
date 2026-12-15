@@ -21,7 +21,10 @@
 
 use std::{
     collections::HashSet,
-    fmt::Display,
+    fmt::{
+        Display,
+        Write,
+    },
 };
 
 use colorgrad::Gradient;
@@ -227,10 +230,11 @@ impl ParetoFrontier {
             } else {
                 (p.num_distinct as f64).log2().ceil()
             };
-            table.push_str(&format!(
-                "| {:>15} | {:>10.1} | {:>10.4e} | {:>5} |\n",
+            let _ = writeln!(
+                table,
+                "| {:>15} | {:>10.1} | {:>10.4e} | {:>5} |",
                 p.num_distinct, bits, p.mse, p.round,
-            ));
+            );
         }
         table
     }
@@ -244,10 +248,11 @@ impl ParetoFrontier {
         let mut s = String::new();
         for p in &self.points {
             let bits = required_bits(p.num_distinct);
-            s.push_str(&format!(
+            let _ = write!(
+                s,
                 "### {} distinct | {:.1} bits/value | MSE {:.4e} (round {})\n```rust\n{}\n```\n\n",
                 p.num_distinct, bits, p.mse, p.round, p.code,
-            ));
+            );
         }
         s
     }
@@ -381,6 +386,72 @@ fn plot_frontier_progression(
     Ok(())
 }
 
+/// The prompt for one evolution round: the panic-focused variant when the
+/// previous attempt crashed, the optimization variant otherwise.
+fn round_prompt(
+    sig: &str,
+    result: &EvalResult,
+    prev_code: &str,
+    frontier: &ParetoFrontier,
+    distr: Distribution,
+) -> String {
+    if let Some(panic_msg) = &result.panic {
+        let last_attempt = if prev_code.is_empty() {
+            String::new()
+        } else {
+            format!("## Last Attempt\n```rust\n{prev_code}\n```\n\n")
+        };
+        format!(
+            "## Task\n\
+             Implement this function that quantizes `len` input values, writing \
+             the reconstructed (quantized) values into `output`:\n\
+             ```\n{sig}\n```\n\n\
+             ## Constraints\n\
+             - No external crates — only `std` and built-in operations.\n\
+             - `input` and `output` are the same length; `len` gives the count.\n\
+             - The function must not panic or crash for any input.\n\n\
+             {last_attempt}\
+             ## Runtime Panic\n\
+             - {panic_msg}\n\n\
+             Fix the panic. Rust code only.",
+        )
+    } else {
+        let last_attempt = if prev_code.is_empty() {
+            String::new()
+        } else {
+            format!(
+                "## Last Attempt\n\
+                 ```rust\n{prev_code}\n```\n\
+                 Result: {result}\n\n",
+            )
+        };
+        format!(
+            "## Task\n\
+             Implement this function that quantizes `len` input values, writing \
+             the reconstructed (quantized) values into `output`:\n\
+             ```\n{sig}\n```\n\n\
+             ## Constraints\n\
+             - No external crates — only `std` and built-in operations.\n\
+             - `input` and `output` are the same length; `len` gives the count.\n\n\
+             ## Goal\n\
+             Minimize the number of distinct values in `output` (compression) while \
+             minimizing reconstruction error (MSE).\n\
+             - Fewer distinct output values = better compression (fewer bits per value)\n\
+             - Lower MSE = better reconstruction quality\n\
+             - The ideal solution adaptively chooses quantization bin boundaries \
+             based on the input data distribution\n\n\
+             ## Current Frontier ({distr}, {SAMPLE_LEN} samples)\n\
+             {frontier}\n\
+             {last_attempt}\
+             ## Direction\n\
+             Push the Pareto frontier: find solutions with fewer distinct levels at \
+             the same or lower MSE, or lower MSE at the same number of levels. \
+             Rust code only.",
+            frontier = frontier.format_with_code(),
+        )
+    }
+}
+
 // -- Main --------------------------------------------------------------------
 
 #[tokio::main]
@@ -428,63 +499,7 @@ async fn main() -> symbiont::Result<()> {
     for round in 1..=max_rounds {
         println!("\n=== Round {round}: evolving via LLM ===");
 
-        let sig = &fn_sigs[0];
-
-        let prompt = if let Some(ref panic_msg) = result.panic {
-            let last_attempt = if prev_code.is_empty() {
-                String::new()
-            } else {
-                format!("## Last Attempt\n```rust\n{prev_code}\n```\n\n")
-            };
-            format!(
-                "## Task\n\
-                 Implement this function that quantizes `len` input values, writing \
-                 the reconstructed (quantized) values into `output`:\n\
-                 ```\n{sig}\n```\n\n\
-                 ## Constraints\n\
-                 - No external crates — only `std` and built-in operations.\n\
-                 - `input` and `output` are the same length; `len` gives the count.\n\
-                 - The function must not panic or crash for any input.\n\n\
-                 {last_attempt}\
-                 ## Runtime Panic\n\
-                 - {panic_msg}\n\n\
-                 Fix the panic. Rust code only.",
-            )
-        } else {
-            let last_attempt = if prev_code.is_empty() {
-                String::new()
-            } else {
-                format!(
-                    "## Last Attempt\n\
-                     ```rust\n{prev_code}\n```\n\
-                     Result: {result}\n\n",
-                )
-            };
-            format!(
-                "## Task\n\
-                 Implement this function that quantizes `len` input values, writing \
-                 the reconstructed (quantized) values into `output`:\n\
-                 ```\n{sig}\n```\n\n\
-                 ## Constraints\n\
-                 - No external crates — only `std` and built-in operations.\n\
-                 - `input` and `output` are the same length; `len` gives the count.\n\n\
-                 ## Goal\n\
-                 Minimize the number of distinct values in `output` (compression) while \
-                 minimizing reconstruction error (MSE).\n\
-                 - Fewer distinct output values = better compression (fewer bits per value)\n\
-                 - Lower MSE = better reconstruction quality\n\
-                 - The ideal solution adaptively chooses quantization bin boundaries \
-                 based on the input data distribution\n\n\
-                 ## Current Frontier ({distr}, {SAMPLE_LEN} samples)\n\
-                 {frontier}\n\
-                 {last_attempt}\
-                 ## Direction\n\
-                 Push the Pareto frontier: find solutions with fewer distinct levels at \
-                 the same or lower MSE, or lower MSE at the same number of levels. \
-                 Rust code only.",
-                frontier = frontier.format_with_code(),
-            )
-        };
+        let prompt = round_prompt(&fn_sigs[0], &result, &prev_code, &frontier, distr);
 
         runtime
             .evolve(&agent, &prompt)

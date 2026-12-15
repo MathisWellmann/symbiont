@@ -5,6 +5,9 @@ name = "sort-example"
 publish = false
 version.workspace = true
 
+[lints]
+workspace = true
+
 [dependencies]
 symbiont = { path = "../../symbiont" }
 
