@@ -18,9 +18,14 @@ tokio.workspace = true
 tracing.workspace = true
 
 lfest = "0.138.3"
+# `fontconfig-dlopen` aligns font-kit (pulled in through plotters' `ttf`)
+# with the yeslogic-fontconfig-sys dlopen feature that egui 0.38's system
+# font provider enables; the two must agree on the dispatch mode, or
+# font-kit's fontconfig source fails to compile in workspace builds.
 plotters = { version = "0.3", default-features = false, features = [
   "bitmap_backend",
   "bitmap_encoder",
+  "fontconfig-dlopen",
   "line_series",
   "ttf",
 ] }
