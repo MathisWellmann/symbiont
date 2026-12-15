@@ -29,5 +29,5 @@ plotters = { version = "0.3", default-features = false, features = [
   "line_series",
   "ttf",
 ] }
-trade_aggregation = "13"
+trade_aggregation = "15"
 viuer = { version = "0.11", features = ["print-file"] }

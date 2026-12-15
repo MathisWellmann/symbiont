@@ -7254,9 +7254,9 @@ dependencies = [
 
 [[package]]
 name = "trade_aggregation"
-version = "13.1.0"
+version = "15.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "31dfadb1173305d17cf3ee2fb82e9846ab1944fbbe32e974aeb464e908f98e5a"
+checksum = "0c3111a93c5be67fb96788c738639f5ea8d39f5d35c0f3b3b6718ffe830ce769"
 dependencies = [
  "csv",
  "thiserror 1.0.69",
@@ -7265,12 +7265,13 @@ dependencies = [
 
 [[package]]
 name = "trade_aggregation_derive"
-version = "0.4.1"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e3baef2cac2126ddb2105aed8533e8dedfcedb86a013924e4e3a2401878bad6f"
+checksum = "8dce12c089f7e9e49b34f1e6728219be9300ad6512f3823736df8bba316d37c5"
 dependencies = [
+ "proc-macro2",
  "quote",
- "syn 1.0.109",
+ "syn 2.0.119",
 ]
 
 [[package]]
