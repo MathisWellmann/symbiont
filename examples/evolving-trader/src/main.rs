@@ -74,10 +74,7 @@ use tracing::{
 };
 use trade_aggregation::{
     By,
-    CandleComponent,
-    CandleComponentUpdate,
     GenericAggregator,
-    ModularCandle,
     Trade,
     VolumeRule,
     aggregate_all_trades,
@@ -245,13 +242,20 @@ fn load_candles() -> Vec<Candle> {
     Vec::from_iter(
         aggregate_all_trades(&trades, &mut aggregator)
             .iter()
-            .map(|c| Candle {
-                open: c.open(),
-                high: c.high(),
-                low: c.low(),
-                close: c.close(),
-                volume: c.volume(),
-                buy_volume_ratio: c.buy_volume_ratio(),
+            .map(|bar| {
+                let c = bar.candle();
+                Candle {
+                    open: c.open(),
+                    high: c.high(),
+                    low: c.low(),
+                    close: c.close(),
+                    volume: c.volume(),
+                    // 15 reports the ratio as `None` for a candle without
+                    // volume; a closed volume candle always carries some, so
+                    // the neutral half only stands in for that unreachable
+                    // case (13 answered it with a NaN division).
+                    buy_volume_ratio: c.buy_volume_ratio().unwrap_or(0.5),
+                }
             }),
     )
 }
