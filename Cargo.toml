@@ -223,4 +223,4 @@ thiserror = "2"
 tokio = { version = "1.0", features = ["full"] }
 tracing = "0.1"
 tracing-test = "0.2"
-typed-builder = "0.23"
+typed-builder = "0.24"
