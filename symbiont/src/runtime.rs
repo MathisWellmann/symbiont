@@ -5,6 +5,10 @@
 
 #[cfg(miri)]
 use std::time::Instant;
+// The wall clock the agent's run timings are measured with (see
+// `evolution_agent`). Under Miri the bare `Instant` is this clock itself;
+// outside Miri it is minstant, hence the alias.
+use std::time::Instant as StdInstant;
 use std::{
     collections::HashMap,
     fmt::Write,
@@ -1622,7 +1626,7 @@ impl Runtime {
                 let t_attempt = Instant::now();
                 // The same instant on the clock the agent's run timings are
                 // measured with, to re-base them onto this attempt.
-                let t_attempt_std = std::time::Instant::now();
+                let t_attempt_std = StdInstant::now();
                 let produced_start = history.len();
                 let mut run_out: Option<AgentRun> = None;
                 let mut stages = StageTimings::default();

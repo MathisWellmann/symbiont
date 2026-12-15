@@ -72,6 +72,9 @@ jobs:
         # dylibs are `#[cfg_attr(miri, ignore)]`d since Miri cannot spawn
         # processes or load libraries; the dylib preamble itself is covered
         # by compiling it into the test binary (see symbiont/src/unwind.rs).
+        # The tests driving rig's agent loop are ignored too: rig 0.47's
+        # loop does not terminate under Miri (see the note in
+        # symbiont/src/evolution_agent.rs).
         env:
           MIRIFLAGS: "-Zmiri-disable-isolation"
         run: nix develop --command bash -c "cargo miri test -p symbiont --lib"
