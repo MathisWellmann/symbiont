@@ -17,7 +17,7 @@ symbiont = { path = "../../symbiont", features = ["dsh-export"] }
 tokio.workspace = true
 tracing.workspace = true
 
-lfest = "0.138.3"
+lfest = "0.144.1"
 # `fontconfig-dlopen` aligns font-kit (pulled in through plotters' `ttf`)
 # with the yeslogic-fontconfig-sys dlopen feature that egui 0.38's system
 # font provider enables; the two must agree on the dispatch mode, or
