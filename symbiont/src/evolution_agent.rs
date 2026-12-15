@@ -535,6 +535,15 @@ mod tests {
     /// the real agent loop, so what it keeps of a run that dies on its
     /// second request is what a real lane gets.
     mod recorder {
+        // The `#[tokio::test]`s below drive rig's agent loop, which does not
+        // terminate under Miri since the rig 0.47 bump: each spins forever
+        // where it passes natively in milliseconds, and completed under Miri
+        // with rig 0.44 (~2 min each). The loop is rig's, not symbiont's — a
+        // minimal self-waking `poll_fn` under `#[tokio::test]` passes under
+        // Miri, and pinning tokio back to 1.53 changes nothing — so the
+        // divergence is inside rig 0.47's drive machinery. Ignored until rig
+        // or Miri fixes it; the unsafe code this Miri job guards (unwind.rs,
+        // the dylib preamble) is covered by the tests that do run.
         use rig_agent::{
             agent::AgentBuilder,
             completion::PromptError,
@@ -579,6 +588,8 @@ mod tests {
         /// run is the prompt, the tool call and its result - the input
         /// history is not in it, the prompt is in it once - with the usage
         /// and the one completion call of the answered turn.
+        // ponytail: does not terminate under Miri; see the note at the top of this module.
+        #[cfg_attr(miri, ignore)]
         #[tokio::test]
         async fn a_run_that_fails_after_a_tool_turn_reports_what_it_had() {
             let agent = agent([
@@ -609,6 +620,8 @@ mod tests {
 
         /// A failure on the first request answered nothing: no partial, so
         /// the runtime resends the prompt instead of appending a duplicate.
+        // ponytail: does not terminate under Miri; see the note at the top of this module.
+        #[cfg_attr(miri, ignore)]
         #[tokio::test]
         async fn a_run_that_fails_at_once_reports_nothing() {
             let agent = agent([MockTurn::request_error("connection reset")]);
@@ -621,6 +634,8 @@ mod tests {
 
         /// A run that finishes carries rig's own account; the recorder
         /// changes nothing about it.
+        // ponytail: does not terminate under Miri; see the note at the top of this module.
+        #[cfg_attr(miri, ignore)]
         #[tokio::test]
         async fn a_finished_run_is_reported_by_rig() {
             let agent = agent([
@@ -641,6 +656,8 @@ mod tests {
         /// The recorder keeps the run's clock: one timing per answered
         /// request, one per tool execution under the id the transcript uses,
         /// and all of them in the order they happened.
+        // ponytail: does not terminate under Miri; see the note at the top of this module.
+        #[cfg_attr(miri, ignore)]
         #[tokio::test]
         async fn a_finished_run_carries_the_clock_of_its_requests_and_tools() {
             let agent = agent([
@@ -677,6 +694,8 @@ mod tests {
         }
 
         /// A run that dies still reports the clock of what it got done.
+        // ponytail: does not terminate under Miri; see the note at the top of this module.
+        #[cfg_attr(miri, ignore)]
         #[tokio::test]
         async fn a_failed_run_carries_the_clock_of_what_it_did() {
             let agent = agent([
@@ -698,6 +717,8 @@ mod tests {
         /// recorder sees no answered request and reports no partial; the
         /// error itself carries the transcript, which is the runtime's
         /// fallback (`Error::aborted_run_messages`).
+        // ponytail: does not terminate under Miri; see the note at the top of this module.
+        #[cfg_attr(miri, ignore)]
         #[tokio::test]
         async fn without_tools_a_tool_call_is_refused() {
             let model = MockCompletionModel::from_turns([
@@ -777,6 +798,8 @@ mod tests {
         /// Two turns without code, then the third request never goes out:
         /// the run stops with the deadline's reason and its transcript, and
         /// the runtime reads that as an exhausted turn budget.
+        // ponytail: does not terminate under Miri; see the note at the top of this module.
+        #[cfg_attr(miri, ignore)]
         #[tokio::test]
         async fn a_run_without_code_stops_at_its_deadline() {
             let add = || MockTurn::tool_call("call", "add", json!({"x": 1, "y": 2}));
@@ -811,6 +834,8 @@ mod tests {
 
         /// Writing code resets the count, so a run that keeps editing is
         /// bounded by its turn budget alone.
+        // ponytail: does not terminate under Miri; see the note at the top of this module.
+        #[cfg_attr(miri, ignore)]
         #[tokio::test]
         async fn writing_code_resets_the_deadline() {
             let add = || MockTurn::tool_call("call-a", "add", json!({"x": 1, "y": 2}));
@@ -827,6 +852,8 @@ mod tests {
         }
 
         /// Without a deadline, only the turn budget bounds the run.
+        // ponytail: does not terminate under Miri; see the note at the top of this module.
+        #[cfg_attr(miri, ignore)]
         #[tokio::test]
         async fn without_a_deadline_the_run_goes_on() {
             let add = || MockTurn::tool_call("call", "add", json!({"x": 1, "y": 2}));
@@ -856,6 +883,8 @@ mod tests {
         /// the runtime reads that as an exhausted turn budget with its own
         /// nudge. Without tools the same agent still answers: that is how a
         /// lane past its deadline gives its code.
+        // ponytail: does not terminate under Miri; see the note at the top of this module.
+        #[cfg_attr(miri, ignore)]
         #[tokio::test]
         async fn a_passed_wall_deadline_stops_the_tool_turns_but_not_the_answer() {
             let add = || MockTurn::tool_call("call", "add", json!({"x": 1, "y": 2}));
@@ -895,6 +924,8 @@ mod tests {
         /// The deadline is checked between turns: a run that finishes before
         /// it is untouched, and one that passes it mid-run stops at the next
         /// request.
+        // ponytail: does not terminate under Miri; see the note at the top of this module.
+        #[cfg_attr(miri, ignore)]
         #[tokio::test]
         async fn a_wall_deadline_stops_the_run_between_turns() {
             let add = || MockTurn::tool_call("call", "add", json!({"x": 1, "y": 2}));
