@@ -34,7 +34,7 @@ bytes = "1"
 derive_more = { version = "2", features = ["full"] }
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 libloading = "0.9"
-metrics = "0.24"
+metrics = "0.25"
 minstant = "0.1"
 owo-colors = "4"
 prettyplease = "0.3"
@@ -47,7 +47,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 [dev-dependencies]
 criterion = { version = "0.8", features = ["html_reports"] }
 http = "1"
-metrics-util = { version = "0.20", features = ["debugging"] }
+metrics-util = { version = "0.21", features = ["debugging"] }
 # `MockCompletionModel` + `MockAddTool`: drive the real rig agent loop, and
 # the hooks `Agent` installs on it, without a provider.
 rig-agent = { workspace = true, features = ["test-utils"] }
@@ -65,7 +65,7 @@ prometheus = ["dep:metrics-exporter-prometheus"]
 default-features = false
 features = ["http-listener"]
 optional = true
-version = "0.18"
+version = "0.19"
 
 [[bench]]
 harness = false
