@@ -1368,7 +1368,6 @@ dependencies = [
  "num-traits",
  "paste",
  "ruint",
- "serde",
  "thiserror 2.0.21",
 ]
 
@@ -3654,9 +3653,9 @@ dependencies = [
 
 [[package]]
 name = "lfest"
-version = "0.138.4"
+version = "0.144.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1cbfee014760de7c75c7c4eca126c97c430cfb637ac072218e5b54d6e05dfa34"
+checksum = "952db9a3a302075584dabfc174ad4ad7af437370740df90e392fd34ac0c837a1"
 dependencies = [
  "assert2",
  "const-decimal",
@@ -3667,7 +3666,6 @@ dependencies = [
  "mutants",
  "num",
  "num-traits",
- "serde",
  "thiserror 2.0.21",
  "tracing",
  "typed-builder 0.23.2",
